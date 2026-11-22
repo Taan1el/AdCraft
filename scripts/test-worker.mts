@@ -371,4 +371,59 @@ assert.ok(
   "recommendations must always include at least one entry",
 );
 
+// The success path above decodes a comfortably sized 1200x600 creative, so its
+// issue/recommendation builder fires none of the size- or aspect-driven
+// branches — every issue above comes from the default recommendation fallback.
+// Drive those branches by swapping the decoded dimensions the worker sees.
+type Tagged = { category: string; severity?: string; priority?: string; title: string };
+
+async function analyzeWithSize(
+  adType: string,
+  size: { width: number; height: number },
+): Promise<AnalyzeBody> {
+  Object.assign(globalThis, { createImageBitmap: async () => ({ ...size, close() {} }) });
+  try {
+    const form = new FormData();
+    form.set(
+      "file",
+      new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])], "creative.png", {
+        type: "image/png",
+      }),
+    );
+    form.set("adType", adType);
+    const res = await analyze(form);
+    assert.equal(res.status, 200, `${adType} ${size.width}x${size.height} should analyze`);
+    return (await res.json()) as AnalyzeBody;
+  } finally {
+    Object.assign(globalThis, { createImageBitmap: defaultImageBitmap });
+  }
+}
+
+// A sub-600x400 creative trips the "resolution is quite small" branch: a
+// high-severity readability issue paired with a high-priority re-export rec.
+const smallBody = await analyzeWithSize("display_ad", { width: 480, height: 320 });
+const smallIssues = smallBody.issues as Tagged[];
+const smallRecs = smallBody.recommendations as Tagged[];
+assert.ok(
+  smallIssues.some((i) => i.category === "readability" && i.severity === "high"),
+  "a small creative must raise a high-severity readability issue",
+);
+assert.ok(
+  smallRecs.some((r) => r.category === "readability" && r.priority === "high"),
+  "a small creative must recommend re-exporting at higher resolution",
+);
+
+// A wide social_ad (aspect > 1.7) exercises the social-ad aspect penalty, a
+// different scoring branch from the display_ad success path above. It should
+// still return a well-formed, in-range critique.
+const wideSocial = await analyzeWithSize("social_ad", { width: 1600, height: 500 });
+assert.ok(isPercent(wideSocial.overallScore), "wide social_ad overallScore must be an integer 0..100");
+for (const [key, value] of Object.entries(wideSocial.categoryScores)) {
+  assert.ok(isPercent(value), `wide social_ad categoryScore ${key}=${value} must be 0..100`);
+}
+assert.ok(
+  Array.isArray(wideSocial.recommendations) && wideSocial.recommendations.length >= 1,
+  "wide social_ad must still carry at least one recommendation",
+);
+
 console.log("Worker request and CORS tests passed.");
