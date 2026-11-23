@@ -10,9 +10,12 @@ import {
   EXPOSURE_ADVICE_BAND,
   EXPOSURE_ISSUE_BAND,
   luminance,
+  OVERALL_WEIGHTS,
+  overallFromScores,
   scoreFromTarget,
   sobelEdgeRatio,
 } from "../apps/web/lib/heuristics.ts";
+import type { CategoryScores } from "@adcraft/shared-types";
 import { isAnnotation } from "../apps/web/lib/analyze-fallback.ts";
 
 for (const [width, height] of [[1, 1], [1, 8], [8, 1], [2, 2], [2, 8], [8, 2]]) {
@@ -482,3 +485,55 @@ console.log("Heuristic score-mapping curve tests passed.");
 }
 
 console.log("Heuristic color-math tests passed.");
+
+// overallFromScores: the six category weights must sum to exactly 1.0 so the
+// weighted mean of 0-100 category scores is itself a 0-100 score. Pinning the
+// sum — and that every category carries exactly one weight — stops an inline
+// retune from silently rescaling every overall score, the same protection the
+// named exposure bands give their thresholds.
+{
+  const weightKeys = Object.keys(OVERALL_WEIGHTS).sort();
+  const categoryKeys = [
+    "copyClarity",
+    "ctaProminence",
+    "layoutBalance",
+    "readability",
+    "trustSignals",
+    "visualHierarchy",
+  ];
+  assert.deepEqual(weightKeys, categoryKeys, "every category carries exactly one weight");
+
+  const sum = Object.values(OVERALL_WEIGHTS).reduce((a, b) => a + b, 0);
+  assert.ok(Math.abs(sum - 1) < 1e-9, `overall weights must sum to 1, got ${sum}`);
+
+  const uniform = (n: number): CategoryScores => ({
+    visualHierarchy: n,
+    ctaProminence: n,
+    copyClarity: n,
+    readability: n,
+    layoutBalance: n,
+    trustSignals: n,
+  });
+
+  // Because the weights sum to 1, a uniform category score maps to itself —
+  // which also proves the result can never escape the [0,100] input range.
+  assert.equal(overallFromScores(uniform(100)), 100, "all-100 categories → overall 100");
+  assert.equal(overallFromScores(uniform(0)), 0, "all-0 categories → overall 0");
+  assert.equal(overallFromScores(uniform(50)), 50, "uniform 50 → overall 50");
+
+  // A representative non-uniform mix matches the explicit weighted sum.
+  const mixed: CategoryScores = {
+    visualHierarchy: 80,
+    ctaProminence: 40,
+    copyClarity: 60,
+    readability: 90,
+    layoutBalance: 55,
+    trustSignals: 30,
+  };
+  const expected = Math.round(
+    80 * 0.18 + 40 * 0.22 + 60 * 0.15 + 90 * 0.2 + 55 * 0.15 + 30 * 0.1,
+  );
+  assert.equal(overallFromScores(mixed), expected, "weighted mix matches the explicit sum");
+}
+
+console.log("Heuristic overall-weight invariant tests passed.");

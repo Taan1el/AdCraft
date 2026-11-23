@@ -215,6 +215,30 @@ export function scoreFromTarget(value: number, idealMin: number, idealMax: numbe
   return clamp(100 - (dist / falloff) * 100);
 }
 
+// Weights for the local overall score: a weighted mean of the six 0-100 category
+// scores. They sum to exactly 1.0 so the result stays inside [0,100] — the same
+// reason the exposure bands above live as named constants rather than literals
+// buried in a formula. Inlined in analyzeLocally, a retune that unbalanced the
+// weights would silently rescale every overall score with nothing to catch it;
+// keeping them here lets overallFromScores and the heuristics test read one
+// table, and the test pins the sum-to-one invariant.
+export const OVERALL_WEIGHTS: Record<keyof CategoryScores, number> = {
+  visualHierarchy: 0.18,
+  ctaProminence: 0.22,
+  copyClarity: 0.15,
+  readability: 0.2,
+  layoutBalance: 0.15,
+  trustSignals: 0.1,
+};
+
+export function overallFromScores(scores: CategoryScores): number {
+  let sum = 0;
+  for (const key of Object.keys(OVERALL_WEIGHTS) as (keyof CategoryScores)[]) {
+    sum += scores[key] * OVERALL_WEIGHTS[key];
+  }
+  return Math.round(sum);
+}
+
 export function aspectScore(adType: AdType, ratio: number): number {
   // ideal ratio per ad slot. Falloff is loose — we don't penalize hard.
   const targets: Record<AdType, [number, number]> = {
@@ -524,14 +548,7 @@ export async function analyzeLocally(
   const m = await computeMetrics(file);
   const scores = deriveScores(m, adType);
 
-  const overall = Math.round(
-    scores.visualHierarchy * 0.18 +
-      scores.ctaProminence * 0.22 +
-      scores.copyClarity * 0.15 +
-      scores.readability * 0.20 +
-      scores.layoutBalance * 0.15 +
-      scores.trustSignals * 0.10,
-  );
+  const overall = overallFromScores(scores);
 
   const issues = buildIssues(m, scores);
   const recommendations = buildRecommendations(m, scores);
