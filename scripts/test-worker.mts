@@ -426,4 +426,64 @@ assert.ok(
   "wide social_ad must still carry at least one recommendation",
 );
 
+// Every form above uploads a tiny file, so bytes-per-megapixel stays low and
+// densityHint collapses to 0 — the density-gated issue branches never fire. A
+// realistic creative is a large file over modest dimensions; drive that to
+// cover the two branches the small-file paths miss: the "busy layout" issue
+// (visualDensity > 0.78) and the email_hero "more padding" issue
+// (whitespaceRatio < 0.18).
+async function analyzeDense(
+  adType: string,
+  size: { width: number; height: number },
+  bytes: number,
+): Promise<AnalyzeBody> {
+  const buf = new Uint8Array(bytes);
+  buf.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]); // PNG signature in the first bytes
+  Object.assign(globalThis, { createImageBitmap: async () => ({ ...size, close() {} }) });
+  try {
+    const form = new FormData();
+    form.set("file", new File([buf], "dense.png", { type: "image/png" }));
+    form.set("adType", adType);
+    const res = await analyze(form);
+    assert.equal(res.status, 200, `${adType} dense ${bytes}B should analyze`);
+    return (await res.json()) as AnalyzeBody;
+  } finally {
+    Object.assign(globalThis, { createImageBitmap: defaultImageBitmap });
+  }
+}
+
+// ~1.2MB over a 1200x600 (0.72MP) creative → ~1.67M bytes/MP, so densityHint
+// saturates at 1: visualDensity = 0.85 (> 0.78) and whitespaceRatio = 0.16
+// (< 0.18). 1200x600 clears the sub-600x400 small-resolution gate, so these are
+// the only extra issue branches it trips.
+const denseDisplay = await analyzeDense("display_ad", { width: 1200, height: 600 }, 1_200_000);
+assert.ok(
+  denseDisplay.metrics.visualDensity > 0.78,
+  `a dense creative should push visualDensity past 0.78 (got ${denseDisplay.metrics.visualDensity})`,
+);
+const denseDisplayIssues = denseDisplay.issues as Tagged[];
+assert.ok(
+  denseDisplayIssues.some((i) => i.category === "visualHierarchy" && i.severity === "medium"),
+  "a dense creative must raise a medium visual-hierarchy 'busy layout' issue",
+);
+assert.ok(
+  (denseDisplay.recommendations as Tagged[]).some(
+    (r) => r.category === "visualHierarchy" && r.priority === "medium",
+  ),
+  "the busy-layout issue must pair with a simplify-the-message recommendation",
+);
+
+// The same density on an email_hero additionally trips the layoutBalance
+// padding branch, which is gated on both adType and the sub-0.18 whitespace.
+const denseEmail = await analyzeDense("email_hero", { width: 1200, height: 600 }, 1_200_000);
+assert.ok(
+  denseEmail.metrics.whitespaceRatio < 0.18,
+  `a dense email_hero should drop whitespaceRatio below 0.18 (got ${denseEmail.metrics.whitespaceRatio})`,
+);
+const denseEmailIssues = denseEmail.issues as Tagged[];
+assert.ok(
+  denseEmailIssues.some((i) => i.category === "layoutBalance" && i.severity === "low"),
+  "a dense email_hero must raise a low-severity layout-balance padding issue",
+);
+
 console.log("Worker request and CORS tests passed.");
