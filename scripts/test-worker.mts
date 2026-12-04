@@ -486,4 +486,45 @@ assert.ok(
   "a dense email_hero must raise a low-severity layout-balance padding issue",
 );
 
+// A multipart POST that carries a valid adType but no `file` field reaches the
+// blob-like check and must be rejected with a specific 400, not treated as a
+// readable upload. Covers the "Missing file" branch, which the type/size/empty
+// checks above all skip because they already have a file to inspect.
+const noFileForm = new FormData();
+noFileForm.set("adType", "display_ad");
+const noFile = await analyze(noFileForm);
+assert.equal(noFile.status, 400);
+assert.equal((await noFile.json() as { error?: string }).error, "Missing file");
+
+// A body that announces multipart/form-data but is not parseable makes
+// req.formData() throw; the handler must turn that into a clean 400 rather than
+// letting the exception surface as a 500. Distinct from the non-multipart case
+// above, which is rejected before formData() is ever called.
+const malformed = await worker.fetch(
+  new Request("https://worker.test/analyze", {
+    method: "POST",
+    headers: { "content-type": "multipart/form-data; boundary=zzz" },
+    body: "not-a-real-multipart-payload",
+  }),
+  {},
+);
+assert.equal(malformed.status, 400);
+assert.equal(
+  (await malformed.json() as { error?: string }).error,
+  "Malformed multipart form data",
+);
+
+// A POST with no Content-Type header at all leaves `req.headers.get` returning
+// null; the `|| ""` fallback must still route it to the same up-front rejection
+// as a mislabeled body instead of throwing on a null `.toLowerCase()`.
+const noContentType = await worker.fetch(
+  new Request("https://worker.test/analyze", { method: "POST" }),
+  {},
+);
+assert.equal(noContentType.status, 400);
+assert.equal(
+  (await noContentType.json() as { error?: string }).error,
+  "Expected multipart/form-data",
+);
+
 console.log("Worker request and CORS tests passed.");
