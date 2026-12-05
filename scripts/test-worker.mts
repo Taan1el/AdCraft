@@ -153,6 +153,31 @@ const pathOnlyCors = await worker.fetch(
 );
 assert.equal(pathOnlyCors.headers.get("access-control-allow-origin"), null);
 
+// Each malformed entry class, in ISOLATION (no valid sibling to mask it), must
+// be dropped — never normalized into an allowed origin by stripping the
+// offending part. canonicalCors above mixes these with a valid entry, so a
+// parser that silently reduced "https://user@client.test" to the bare origin
+// would still pass there; only the sole-entry form proves the rejection. An
+// entry carrying credentials, a query, or a fragment all share client.test's
+// host, so a buggy normalize-and-keep would wrongly authorize that origin.
+for (const badEntry of [
+  "https://user:pass@client.test", // credentials
+  "https://client.test?from=cache", // query string
+  "https://client.test#section", // fragment
+]) {
+  const res = await worker.fetch(
+    new Request("https://worker.test/health", {
+      headers: { origin: "https://client.test" },
+    }),
+    { ALLOWED_ORIGINS: badEntry },
+  );
+  assert.equal(
+    res.headers.get("access-control-allow-origin"),
+    null,
+    `malformed allowlist entry ${badEntry} must not authorize its host`,
+  );
+}
+
 // An OPTIONS preflight short-circuits to 204 (no body) but must still carry the
 // full CORS handshake: the echoed allow-origin for an allowed caller plus the
 // method/header allowances a browser checks before sending the real POST.
