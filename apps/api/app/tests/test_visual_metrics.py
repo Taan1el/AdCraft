@@ -55,6 +55,15 @@ def test_annotations_have_expected_shape_and_normalized_bounds() -> None:
         assert isinstance(ann["label"], str) and ann["label"]
         for key in ("x", "y", "w", "h"):
             assert 0.0 <= ann[key] <= 1.0
+        # Each coordinate being in [0, 1] is not enough: the box must stay inside
+        # the creative, i.e. x + w <= 1 and y + h <= 1. A box at x=0.9, w=0.9
+        # passes the per-coordinate check yet overflows the image and renders
+        # outside it. This is the same containment invariant the worker test
+        # pins and response_normalizer enforces on model output; pin it on the
+        # deterministic path too so a future annotation-box tweak can't ship an
+        # out-of-bounds box here while every per-coordinate check still passes.
+        assert ann["x"] + ann["w"] <= 1.0 + 1e-9
+        assert ann["y"] + ann["h"] <= 1.0 + 1e-9
 
 
 def test_deterministic_for_same_input() -> None:
@@ -88,3 +97,8 @@ def test_degenerate_dimensions_do_not_crash(size: tuple[int, int]) -> None:
     for ann in annotations:
         for key in ("x", "y", "w", "h"):
             assert 0.0 <= ann[key] <= 1.0
+        # Even at a 1px dimension the box must stay within the creative, not just
+        # keep each coordinate in [0, 1] — the degenerate max(1, ...) paths must
+        # not emit a box that overflows the unit square.
+        assert ann["x"] + ann["w"] <= 1.0 + 1e-9
+        assert ann["y"] + ann["h"] <= 1.0 + 1e-9
