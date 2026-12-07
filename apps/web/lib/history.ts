@@ -4,6 +4,7 @@
 import type { AnalysisResponse, AdType } from "@adcraft/shared-types";
 import { getSupabase } from "@/lib/supabase";
 import { imageExtension } from "@/lib/utils";
+import { buildStorageObjectKey } from "@/lib/storage-key";
 import type { AnalysisRow } from "@/lib/aggregates";
 
 // Aggregate helpers live in a Supabase-free module so they can be unit-tested
@@ -27,8 +28,8 @@ export async function saveAnalysis(opts: {
   if (!userId) return { saved: false };
 
   // Object key is namespaced by user id — RLS policy keys off the first folder.
-  const ext = imageExtension(opts.file.name);
-  const key = `${userId}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+  // buildStorageObjectKey owns (and pins, via its unit test) that layout.
+  const key = buildStorageObjectKey(userId, imageExtension(opts.file.name));
 
   const up = await sb.storage.from(BUCKET).upload(key, opts.file, {
     cacheControl: "3600",
