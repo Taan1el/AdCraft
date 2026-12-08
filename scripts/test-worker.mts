@@ -552,4 +552,59 @@ assert.equal(
   "Expected multipart/form-data",
 );
 
+// layoutBalance is driven solely by the per-ad-type aspect penalty
+// (clamp01(0.74 - aspectPenalty), rounded to a percent), so it pins each
+// penalty branch exactly, independent of file size or density. The success
+// paths above only exercise social_ad's wide penalty and no-penalty shapes;
+// landing_hero is never analyzed at all, and the display_ad / email_hero /
+// landing_hero narrow-aspect penalties never fire. Drive each branch and its
+// no-penalty counterpart, and assert the resulting layoutBalance.
+const aspectCases: Array<{
+  adType: string;
+  size: { width: number; height: number };
+  layoutBalance: number;
+  note: string;
+}> = [
+  // display_ad: penalty 0.04 when aspect < 1.2 → 0.70; else 0.74.
+  { adType: "display_ad", size: { width: 700, height: 650 }, layoutBalance: 70, note: "narrow display_ad" },
+  { adType: "display_ad", size: { width: 1200, height: 600 }, layoutBalance: 74, note: "wide display_ad" },
+  // landing_hero: penalty 0.06 when aspect < 1.3 → 0.68; else 0.74. This ad
+  // type was previously never analyzed by any test.
+  { adType: "landing_hero", size: { width: 1000, height: 800 }, layoutBalance: 68, note: "narrow landing_hero" },
+  { adType: "landing_hero", size: { width: 1600, height: 600 }, layoutBalance: 74, note: "wide landing_hero" },
+  // email_hero: penalty 0.08 when aspect < 2.0 → 0.66; else 0.74.
+  { adType: "email_hero", size: { width: 1200, height: 700 }, layoutBalance: 66, note: "narrow email_hero" },
+  { adType: "email_hero", size: { width: 1200, height: 600 }, layoutBalance: 74, note: "wide email_hero" },
+  // social_ad: penalty 0.06 when aspect > 1.7 → 0.68; else 0.74.
+  { adType: "social_ad", size: { width: 1600, height: 500 }, layoutBalance: 68, note: "wide social_ad" },
+  { adType: "social_ad", size: { width: 800, height: 800 }, layoutBalance: 74, note: "square social_ad" },
+];
+for (const { adType, size, layoutBalance, note } of aspectCases) {
+  const b = await analyzeWithSize(adType, size);
+  assert.equal(
+    b.categoryScores.layoutBalance,
+    layoutBalance,
+    `${note} (${size.width}x${size.height}) should score layoutBalance ${layoutBalance}, got ${b.categoryScores.layoutBalance}`,
+  );
+}
+
+// trustSignals is driven solely by the >2.5MB "huge file" penalty
+// (clamp01(0.68 - hugePenalty*0.5), rounded): 63 when the upload clears 2.5MB,
+// 68 otherwise. Every other form is tiny, and the oversized form is rejected at
+// 413 before scoring, so no test had ever pushed a large-but-accepted file
+// through the scorer. Hold adType and dimensions fixed so only the byte size
+// moves the score.
+const hugeFile = await analyzeDense("display_ad", { width: 1200, height: 600 }, 3_000_000);
+assert.equal(
+  hugeFile.categoryScores.trustSignals,
+  63,
+  `a >2.5MB upload should trip the trust penalty (got ${hugeFile.categoryScores.trustSignals})`,
+);
+const smallFile = await analyzeWithSize("display_ad", { width: 1200, height: 600 });
+assert.equal(
+  smallFile.categoryScores.trustSignals,
+  68,
+  `a sub-2.5MB upload keeps the full trust score (got ${smallFile.categoryScores.trustSignals})`,
+);
+
 console.log("Worker request and CORS tests passed.");
