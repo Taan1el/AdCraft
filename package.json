@@ -12,7 +12,7 @@
     "dev": "npm run dev:api & npm run dev:web",
     "dev:worker": "npm --workspace apps/worker run dev",
     "deploy:worker": "npm --workspace apps/worker run deploy",
-    "test": "npm run test:worker && npm run test:web-config && npm run test:web-api && npm run test:web-heuristics && npm run test:web-aggregates && npm run test:web-utils && npm run test:web-categories && npm run test:web-fallback && npm run test:web-storage-key",
+    "test": "npm run test:worker && npm run test:web-config && npm run test:web-api && npm run test:web-heuristics && npm run test:web-aggregates && npm run test:web-utils && npm run test:web-categories && npm run test:web-fallback && npm run test:web-storage-key && npm run test:web-preview-geometry",
     "test:worker": "node scripts/test-worker.mts",
     "test:web-api": "node scripts/test-web-api.mts",
     "test:web-config": "node scripts/test-web-api-config.mts",
@@ -22,6 +22,7 @@
     "test:web-categories": "node scripts/test-web-categories.mts",
     "test:web-fallback": "node scripts/test-web-fallback.mts",
     "test:web-storage-key": "node scripts/test-web-storage-key.mts",
+    "test:web-preview-geometry": "node scripts/test-web-preview-geometry.mts",
     "lint:web": "npm --workspace apps/web run lint",
     "typecheck:web": "npm --workspace apps/web run typecheck"
   }

@@ -2,35 +2,12 @@
 
 import type { Annotation } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import {
+  containedImageRect,
+  placeAnnotationBoxes,
+  type ImgRect,
+} from "@/lib/preview-geometry";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-
-type Box = { left: number; top: number; width: number; height: number; label: string; id: string };
-
-type ImgRect = { w: number; h: number; left: number; top: number };
-
-// The image renders with object-contain, so it is letterboxed inside its
-// element: the visible picture is scaled to fit and centered, leaving bars on
-// the long axis. Annotation coordinates are normalized to the *image*, so
-// overlay boxes must be placed against that contained picture — not the element
-// box. Using the element box (as this did before) floated every box into the
-// letterbox gap whenever the image's aspect ratio differed from the element's.
-// Returns the contained picture's rect relative to `wrap`, or null before the
-// image has reported its natural size.
-function containedImageRect(img: HTMLImageElement, wrap: HTMLElement): ImgRect | null {
-  const { naturalWidth, naturalHeight } = img;
-  if (!naturalWidth || !naturalHeight) return null;
-  const ir = img.getBoundingClientRect();
-  const wr = wrap.getBoundingClientRect();
-  const scale = Math.min(ir.width / naturalWidth, ir.height / naturalHeight);
-  const contentW = naturalWidth * scale;
-  const contentH = naturalHeight * scale;
-  return {
-    w: contentW,
-    h: contentH,
-    left: ir.left - wr.left + (ir.width - contentW) / 2,
-    top: ir.top - wr.top + (ir.height - contentH) / 2,
-  };
-}
 
 export function AnnotatedPreview({
   file,
@@ -51,7 +28,12 @@ export function AnnotatedPreview({
     const img = imgRef.current;
     const wrap = wrapRef.current;
     if (!img || !wrap) return;
-    const rect = containedImageRect(img, wrap);
+    const rect = containedImageRect(
+      img.naturalWidth,
+      img.naturalHeight,
+      img.getBoundingClientRect(),
+      wrap.getBoundingClientRect(),
+    );
     if (rect) setImgRect(rect);
   }, []);
 
@@ -66,19 +48,10 @@ export function AnnotatedPreview({
     };
   }, [measure]);
 
-  const boxes: Box[] = useMemo(() => {
-    if (!imgRect) return [];
-    return annotations
-      .filter((a) => a.type === "box")
-      .map((a) => ({
-        id: a.id,
-        label: a.label,
-        left: imgRect.left + a.x * imgRect.w,
-        top: imgRect.top + a.y * imgRect.h,
-        width: a.w * imgRect.w,
-        height: a.h * imgRect.h,
-      }));
-  }, [annotations, imgRect]);
+  const boxes = useMemo(
+    () => placeAnnotationBoxes(annotations, imgRect),
+    [annotations, imgRect],
+  );
 
   return (
     <div className="rounded-2xl border border-zinc-200 bg-white p-4">
