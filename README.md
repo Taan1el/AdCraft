@@ -111,6 +111,7 @@ npm run test:web-categories  # score → category mapping
 npm run test:web-fallback    # local fallback response normalization and validation
 npm run test:web-storage-key # RLS storage object-key helper
 npm run test:web-preview-geometry # object-contain letterbox overlay geometry
+npm run test:web-score-color # shared 80/60 score-band colour helper
 ```
 
 The API is covered by `pytest`:

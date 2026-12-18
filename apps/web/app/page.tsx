@@ -7,6 +7,7 @@ import { AuthMenu } from "@/components/AuthMenu";
 import { useAuth } from "@/lib/auth-context";
 import { saveAnalysis } from "@/lib/history";
 import { formatContrastScore, formatPct01, shouldActivateUploadZone } from "@/lib/utils";
+import { scoreColor } from "@/lib/score-color";
 
 // 6 truthful feature cards — each one maps to actual capability in the codebase.
 const FEATURES = [
@@ -41,12 +42,6 @@ const FEATURES = [
     desc: "Sign in to save your analyses, compare scores across uploads, and see your average per category over time",
   },
 ];
-
-function scoreColor(v: number) {
-  if (v >= 80) return "#3b82f6";
-  if (v >= 60) return "#f59e0b";
-  return "#f87171";
-}
 
 function Spinner({ size = 22 }: { size?: number }) {
   return (

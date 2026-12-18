@@ -6,12 +6,7 @@ import { useAuth } from "@/lib/auth-context";
 import { listAnalyses, computeAggregates, deleteAnalysis, type AnalysisRow, type Aggregates } from "@/lib/history";
 import { AuthMenu } from "@/components/AuthMenu";
 import { categoryLabel } from "@/lib/categories";
-
-function scoreColor(v: number) {
-  if (v >= 80) return "#3b82f6";
-  if (v >= 60) return "#f59e0b";
-  return "#f87171";
-}
+import { scoreColor } from "@/lib/score-color";
 
 export default function HistoryPage() {
   const { user, loading: authLoading, authEnabled } = useAuth();
