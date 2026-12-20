@@ -1,5 +1,13 @@
 "use client";
 
+import { scoreBand, type ScoreBand } from "@/lib/score-color";
+
+const BAND_BARS: Record<ScoreBand, string> = {
+  high: "bg-emerald-500",
+  mid: "bg-amber-500",
+  low: "bg-rose-500",
+};
+
 export function ScoreCard({
   label,
   score,
@@ -10,8 +18,7 @@ export function ScoreCard({
   hint?: string;
 }) {
   const s = Math.max(0, Math.min(100, score));
-  const tone =
-    s >= 80 ? "bg-emerald-500" : s >= 60 ? "bg-amber-500" : "bg-rose-500";
+  const tone = BAND_BARS[scoreBand(s)];
 
   return (
     <div className="rounded-2xl border border-zinc-200 bg-white p-4">
