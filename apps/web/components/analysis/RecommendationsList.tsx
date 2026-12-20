@@ -2,8 +2,10 @@
 
 import type { Recommendation } from "@/lib/types";
 import { categoryLabel } from "@/lib/categories";
+import { sortRecommendationsByPriority } from "@/lib/issue-order";
 
 export function RecommendationsList({ items }: { items: Recommendation[] }) {
+  const ordered = sortRecommendationsByPriority(items);
   return (
     <div className="rounded-2xl border border-zinc-200 bg-white p-4">
       <div className="flex items-center justify-between">
@@ -16,7 +18,7 @@ export function RecommendationsList({ items }: { items: Recommendation[] }) {
         </div>
       ) : (
         <ul className="mt-3 space-y-3">
-          {items.map((r) => (
+          {ordered.map((r) => (
             <li key={r.id} className="rounded-xl border border-zinc-200 p-3">
               <div className="flex items-start justify-between gap-3">
                 <div>

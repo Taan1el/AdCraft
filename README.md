@@ -100,7 +100,7 @@ test scripts need **Node 22.18+ or 24** (older Node exits with
 `ERR_UNKNOWN_FILE_EXTENSION`). From the repo root:
 
 ```bash
-npm test                     # runs all ten suites below in sequence
+npm test                     # runs all twelve suites below in sequence
 npm run test:worker          # Cloudflare Worker request/CORS behavior
 npm run test:web-config      # browser API base resolution
 npm run test:web-api         # remote-analyze fallback policy
@@ -112,6 +112,7 @@ npm run test:web-fallback    # local fallback response normalization and validat
 npm run test:web-storage-key # RLS storage object-key helper
 npm run test:web-preview-geometry # object-contain letterbox overlay geometry
 npm run test:web-score-color # shared 80/60 score-band colour helper
+npm run test:web-issue-order # severity/priority ordering for issues + recs
 ```
 
 The API is covered by `pytest`:

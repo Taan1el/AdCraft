@@ -2,8 +2,10 @@
 
 import type { Issue } from "@/lib/types";
 import { categoryLabel } from "@/lib/categories";
+import { sortIssuesBySeverity } from "@/lib/issue-order";
 
 export function IssuesList({ items }: { items: Issue[] }) {
+  const ordered = sortIssuesBySeverity(items);
   return (
     <div className="rounded-2xl border border-zinc-200 bg-white p-4">
       <div className="flex items-center justify-between">
@@ -16,7 +18,7 @@ export function IssuesList({ items }: { items: Issue[] }) {
         </div>
       ) : (
         <ul className="mt-3 space-y-3">
-          {items.map((i) => (
+          {ordered.map((i) => (
             <li key={i.id} className="rounded-xl border border-zinc-200 p-3">
               <div className="flex items-start justify-between gap-3">
                 <div>
