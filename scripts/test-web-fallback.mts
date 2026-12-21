@@ -6,6 +6,7 @@ import {
   remoteAnalyzeErrorMessage,
   shouldFallBackToLocal,
 } from "../apps/web/lib/analyze-fallback.ts";
+import { CATEGORY_LABELS } from "../apps/web/lib/categories.ts";
 
 const validAnalysis = {
   analysisId: "analysis_1",
@@ -199,6 +200,30 @@ for (const malformed of [
   assert.equal(err.status, 503);
   assert.equal(err.name, "RemoteAnalyzeError");
   assert.equal(err.message, "unavailable");
+}
+
+// The shape guard keeps its own local list of the six required category-score
+// keys (it must stay free of sibling value imports to load under this runner).
+// Pin that mirror to the canonical CATEGORY_LABELS owner in two directions: the
+// valid fixture carries exactly those keys, and dropping any one of them must
+// fail the guard — so a category added to the label map but missed in the guard
+// (which would wave a body short a score through as valid) breaks the suite.
+{
+  const labelKeys = Object.keys(CATEGORY_LABELS);
+  assert.deepEqual(
+    Object.keys(validAnalysis.categoryScores).sort(),
+    [...labelKeys].sort(),
+    "fallback fixture categoryScores drifted from CATEGORY_LABELS",
+  );
+  for (const key of labelKeys) {
+    const scores: Record<string, number> = { ...validAnalysis.categoryScores };
+    delete scores[key];
+    assert.equal(
+      isAnalysisResponseShape({ ...validAnalysis, categoryScores: scores }),
+      false,
+      `shape guard accepted a body missing categoryScores.${key}`,
+    );
+  }
 }
 
 console.log("web fallback: ok");

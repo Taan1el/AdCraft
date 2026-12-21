@@ -122,6 +122,12 @@ export function isAnalysisResponseShape(value: unknown): value is AnalysisRespon
   ) {
     return false;
   }
+  // These are the six scored-category keys, whose canonical owner is
+  // CATEGORY_LABELS in lib/categories.ts. This module must stay free of sibling
+  // value imports to load under the strip-only test runner, so the list is a
+  // local mirror; the fallback suite pins it to CATEGORY_LABELS so a category
+  // added there but missed here (which would wave a short body through as valid)
+  // fails the tests instead.
   if (
     !isRecord(value.categoryScores) ||
     !hasNumbersInRange(value.categoryScores, [
