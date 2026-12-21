@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 
-import { CATEGORY_LABELS, categoryLabel } from "../apps/web/lib/categories.ts";
+import { CATEGORY_KEYS, CATEGORY_LABELS, categoryLabel } from "../apps/web/lib/categories.ts";
 
 // CATEGORY_LABELS is the single source of human-readable names for the six
 // scored categories. The keys must stay in lockstep with the camelCase
@@ -41,6 +41,23 @@ import { CATEGORY_LABELS, categoryLabel } from "../apps/web/lib/categories.ts";
   assert.equal(categoryLabel(""), "");
   // A label that happens to look like prose passes straight through.
   assert.equal(categoryLabel("Overall impact"), "Overall impact");
+}
+
+// CATEGORY_KEYS is the canonical ordered key list derived from CATEGORY_LABELS.
+// It must expose exactly the label map's keys, in the same insertion order, so
+// the consumers that iterate it (dashboard aggregates, the /analyze shape guard)
+// cover every scored category and no more.
+{
+  // Same six keys as the label map, and no extras.
+  assert.deepEqual([...CATEGORY_KEYS].sort(), Object.keys(CATEGORY_LABELS).sort());
+  assert.equal(CATEGORY_KEYS.length, 6);
+  // Order follows the label map's declaration order, not an accident of sorting.
+  assert.deepEqual(CATEGORY_KEYS, Object.keys(CATEGORY_LABELS));
+  // Every key resolves to a real label (i.e. none is a stray identifier that
+  // categoryLabel would echo back verbatim).
+  for (const key of CATEGORY_KEYS) {
+    assert.notEqual(categoryLabel(key), key, `${key} has no label`);
+  }
 }
 
 console.log("web categories: ok");

@@ -8,6 +8,7 @@ import { useAuth } from "@/lib/auth-context";
 import { saveAnalysis } from "@/lib/history";
 import { formatContrastScore, formatPct01, shouldActivateUploadZone } from "@/lib/utils";
 import { scoreColor } from "@/lib/score-color";
+import { CATEGORY_KEYS, CATEGORY_LABELS } from "@/lib/categories";
 
 // 6 truthful feature cards — each one maps to actual capability in the codebase.
 const FEATURES = [
@@ -409,14 +410,10 @@ function AnalysisResultsInline({
   onReset: () => void;
 }) {
   const { result, fellBack, fallbackReason } = outcome;
-  const cats = [
-    { label: "Visual hierarchy", key: "visualHierarchy" },
-    { label: "CTA prominence", key: "ctaProminence" },
-    { label: "Copy clarity", key: "copyClarity" },
-    { label: "Readability", key: "readability" },
-    { label: "Layout balance", key: "layoutBalance" },
-    { label: "Trust signals", key: "trustSignals" },
-  ] as const;
+  // Derived from the single owner (lib/categories.ts) rather than a hand-kept
+  // copy of the six key/label pairs, so a category added to CATEGORY_LABELS
+  // shows up here automatically and can never render under the wrong label.
+  const cats = CATEGORY_KEYS.map((key) => ({ key, label: CATEGORY_LABELS[key] }));
 
   return (
     <>

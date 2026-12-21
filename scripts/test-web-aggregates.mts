@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 
 import { computeAggregates, type AnalysisRow } from "../apps/web/lib/aggregates.ts";
+import { CATEGORY_LABELS } from "../apps/web/lib/categories.ts";
 
 // A minimal well-formed row; individual tests override the fields they probe.
 function row(overrides: Partial<AnalysisRow>): AnalysisRow {
@@ -101,3 +102,19 @@ console.log("Aggregate reducer basics passed.");
 }
 
 console.log("Aggregate reducer non-finite resilience passed.");
+
+// The reducer keeps its own local list of the six scored-category keys (it must
+// stay free of sibling value imports to load under this strip-only runner). Pin
+// that mirror to the canonical CATEGORY_LABELS owner so a category added to the
+// label map but forgotten here — which would silently drop it from the
+// dashboard averages — fails the suite instead.
+{
+  const agg = computeAggregates([]);
+  assert.deepEqual(
+    Object.keys(agg.averagesByCategory).sort(),
+    Object.keys(CATEGORY_LABELS).sort(),
+    "aggregates category keys drifted from CATEGORY_LABELS",
+  );
+}
+
+console.log("Aggregate category coverage matches CATEGORY_LABELS.");

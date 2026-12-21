@@ -29,9 +29,25 @@ export type Aggregates = {
   averagesByCategory: Record<keyof AnalysisResponse["categoryScores"], number>;
 };
 
+// The six scored-category keys this reducer iterates. lib/categories.ts exports
+// the canonical CATEGORY_KEYS (the single owner, derived from CATEGORY_LABELS),
+// but this module is kept free of sibling value imports so it still loads under
+// the strip-only test runner — importing a `.ts` sibling at runtime needs an
+// extension the Next bundler config rejects, while an extensionless one the
+// runner cannot resolve. So this is a deliberate local mirror; the aggregates
+// test pins it to CATEGORY_LABELS so the two can never silently drift apart.
 const CATEGORY_KEYS: (keyof AnalysisResponse["categoryScores"])[] = [
   "visualHierarchy", "ctaProminence", "copyClarity", "readability", "layoutBalance", "trustSignals",
 ];
+
+// A zeroed per-category record, built from CATEGORY_KEYS so the empty/averages
+// shape always covers exactly those six categories and can never fall out of
+// step with the key list the loops below iterate.
+function zeroedByCategory(): Aggregates["averagesByCategory"] {
+  const out = {} as Aggregates["averagesByCategory"];
+  for (const c of CATEGORY_KEYS) out[c] = 0;
+  return out;
+}
 
 // A score read back from storage is typed `number`, but a partial write or a
 // schema drift can hand us `null`/`undefined`/`NaN` at runtime. `x ?? 0` misses
@@ -46,10 +62,7 @@ function finite(x: unknown): number {
 export function computeAggregates(rows: AnalysisRow[]): Aggregates {
   const empty: Aggregates = {
     count: 0, averageOverall: 0, best: null, worst: null,
-    averagesByCategory: {
-      visualHierarchy: 0, ctaProminence: 0, copyClarity: 0,
-      readability: 0, layoutBalance: 0, trustSignals: 0,
-    },
+    averagesByCategory: zeroedByCategory(),
   };
   if (rows.length === 0) return empty;
 
